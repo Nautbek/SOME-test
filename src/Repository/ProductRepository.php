@@ -17,6 +17,11 @@ class ProductRepository
         $this->connection = $connection;
     }
 
+    /**
+     * @param string $uuid
+     * @return Product
+     * @throws \Doctrine\DBAL\Exception
+     */
     public function getByUuid(string $uuid): Product
     {
         $row = $this->connection->fetchAssociative(
@@ -34,7 +39,7 @@ class ProductRepository
     public function getByCategory(string $category, int $page, int $perPage): array
     {
         $products = $this->connection->fetchAllAssociative(
-            'SELECT id FROM products WHERE is_active = 1 AND category = :category 
+            'SELECT * FROM products WHERE is_active = 1 AND category = :category 
                 LIMIT :limit OFFSET :offset',
             [
                 'category' => $category,

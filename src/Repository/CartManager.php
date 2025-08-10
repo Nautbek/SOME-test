@@ -9,23 +9,18 @@ use Psr\Log\LoggerInterface;
 use Raketa\BackendTestTask\Domain\Cart;
 use Raketa\BackendTestTask\Domain\CartItem;
 use Raketa\BackendTestTask\Domain\Customer;
-use Raketa\BackendTestTask\Infrastructure\ConnectorFacade;
+use Raketa\BackendTestTask\Infrastructure\ConnectorFacadeInterface;
 use Raketa\BackendTestTask\Repository\Entity\Product;
 use Ramsey\Uuid\Uuid;
 
-class CartManager extends ConnectorFacade
+readonly class CartManager
 {
-    public LoggerInterface $logger;
-
-    public function __construct($host, $port, $password)
+    public function __construct(
+        private LoggerInterface          $logger,
+        private ConnectorFacadeInterface $connector,
+    )
     {
-        parent::__construct($host, $port, $password, 1);
-        parent::build();
-    }
 
-    public function setLogger(LoggerInterface $logger)
-    {
-        $this->logger = $logger;
     }
 
     public function saveCart(string $sessionId, Cart $cart)

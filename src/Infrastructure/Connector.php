@@ -12,9 +12,9 @@ class Connector
 {
     private Redis $redis;
 
-    public function __construct($redis)
+    public function __construct(Redis $redis)
     {
-        return $this->redis = $redis;
+        $this->redis = $redis;
     }
 
     /**

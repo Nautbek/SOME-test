@@ -6,11 +6,10 @@ namespace Raketa\BackendTestTask\Controller;
 
 use Psr\Http\Message\RequestInterface;
 use Psr\Http\Message\ResponseInterface;
-use Raketa\BackendTestTask\Domain\CartItem;
 use Raketa\BackendTestTask\Repository\CartManager;
 use Raketa\BackendTestTask\Repository\ProductRepository;
 use Raketa\BackendTestTask\View\CartView;
-use Ramsey\Uuid\Uuid;
+use Throwable;
 
 readonly class AddToCartController
 {
@@ -39,7 +38,19 @@ readonly class AddToCartController
                 ->withStatus(400);
         }
 
-        $product = $this->productRepository->getByUuid($rawRequest['productUuid']);
+        try {
+            $product = $this->productRepository->getByUuid($rawRequest['productUuid']);
+        } catch (Throwable $e) {
+            $response->getBody()->write(
+                json_encode(
+                    ['message' => "Error while search product with uuid `{$rawRequest['productUuid']}`: " . $e->getMessage()],
+                    JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES
+                )
+            );
+
+            return $response
+                ->withStatus(404);
+        }
 
         $cart = $this->cartManager->addToCart($product, $rawRequest['quantity'], session_id());
 
