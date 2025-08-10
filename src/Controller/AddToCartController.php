@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Raketa\BackendTestTask\Controller;
 
 use Psr\Http\Message\RequestInterface;
@@ -19,9 +21,24 @@ readonly class AddToCartController
     ) {
     }
 
-    public function get(RequestInterface $request): ResponseInterface
+    public function patch(RequestInterface $request): ResponseInterface
     {
+        $response = new JsonResponse();
+        $response->withHeader('Content-Type', 'application/json; charset=utf-8');
+
         $rawRequest = json_decode($request->getBody()->getContents(), true);
+        if (null === $rawRequest) {
+            $response->getBody()->write(
+                json_encode(
+                    ['message' => 'Cart not found'],
+                    JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES
+                )
+            );
+
+            return $response
+                ->withStatus(400);
+        }
+
         $product = $this->productRepository->getByUuid($rawRequest['productUuid']);
 
         $cart = $this->cartManager->getCart();
@@ -31,8 +48,8 @@ readonly class AddToCartController
             $product->getPrice(),
             $rawRequest['quantity'],
         ));
+        $this->cartManager->saveCart($cart);
 
-        $response = new JsonResponse();
         $response->getBody()->write(
             json_encode(
                 [
@@ -44,7 +61,6 @@ readonly class AddToCartController
         );
 
         return $response
-            ->withHeader('Content-Type', 'application/json; charset=utf-8')
             ->withStatus(200);
     }
 }

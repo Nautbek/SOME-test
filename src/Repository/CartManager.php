@@ -11,7 +11,7 @@ use Raketa\BackendTestTask\Infrastructure\ConnectorFacade;
 
 class CartManager extends ConnectorFacade
 {
-    public $logger;
+    public LoggerInterface $logger;
 
     public function __construct($host, $port, $password)
     {
@@ -24,22 +24,16 @@ class CartManager extends ConnectorFacade
         $this->logger = $logger;
     }
 
-    /**
-     * @inheritdoc
-     */
     public function saveCart(Cart $cart)
     {
         try {
-            $this->connector->set($cart, session_id());
+            $this->connector->set(session_id(), $cart);
         } catch (Exception $e) {
             $this->logger->error('Error');
         }
     }
 
-    /**
-     * @return ?Cart
-     */
-    public function getCart()
+    public function getCart(): ?Cart
     {
         try {
             return $this->connector->get(session_id());

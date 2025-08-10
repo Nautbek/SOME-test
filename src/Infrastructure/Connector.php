@@ -20,7 +20,7 @@ class Connector
     /**
      * @throws ConnectorException
      */
-    public function get(Cart $key)
+    public function get(string $key)
     {
         try {
             return unserialize($this->redis->get($key));
@@ -43,6 +43,6 @@ class Connector
 
     public function has($key): bool
     {
-        return $this->redis->exists($key);
+        return (bool)$this->redis->exists($key);
     }
 }
