@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Raketa\BackendTestTask\View;
 
 use Raketa\BackendTestTask\Repository\Entity\Product;
-use Raketa\BackendTestTask\Repository\ProductRepository;
 
 readonly class ProductsView
 {
@@ -16,12 +15,12 @@ readonly class ProductsView
     {
         return array_map(
             fn (Product $product) => [
-                'id' => $product->getId(),
-                'uuid' => $product->getUuid(),
-                'category' => $product->getCategory(),
-                'description' => $product->getDescription(),
-                'thumbnail' => $product->getThumbnail(),
-                'price' => $product->getPrice(),
+                'id' => $product->id,
+                'uuid' => $product->uuid,
+                'category' => $product->isActive,
+                'description' => $product->description,
+                'thumbnail' => $product->thumbnail,
+                'price' => $product->price,
             ],
             $products,
         );

@@ -19,10 +19,10 @@ class ProductRepository
 
     /**
      * @param string $uuid
-     * @return Product
-     * @throws Exception|\Doctrine\DBAL\Exception
+     * @return Product|null
+     * @throws \Doctrine\DBAL\Exception
      */
-    public function getByUuid(string $uuid): Product
+    public function getByUuid(string $uuid): ?Product
     {
         $row = $this->connection->fetchAssociative(
             'SELECT * FROM products WHERE uuid = :uuid',
@@ -30,7 +30,7 @@ class ProductRepository
         );
 
         if (empty($row)) {
-            throw new Exception('Product not found');
+            return null;
         }
 
         return $this->make($row);
@@ -55,17 +55,20 @@ class ProductRepository
         $result = [];
         foreach ($rows as $row) {
             $product = $this->make($row);
-            $result[$product->getUuid()] = $product;
+            $result[$product->uuid] = $product;
         }
 
         return $result;
     }
 
+    /**
+     * @throws \Doctrine\DBAL\Exception
+     */
     public function getByCategory(string $category, int $page, int $perPage): array
     {
         $products = $this->connection->fetchAllAssociative(
-            'SELECT * FROM products WHERE is_active = 1 AND category = :category 
-                LIMIT :limit OFFSET :offset',
+            'SELECT id, uuid, is_active, category, name, description, thumbnail, price 
+                FROM products WHERE is_active = 1 AND category = ? LIMIT ? OFFSET ?',
             [
                 'category' => $category,
                 'limit' => $perPage,

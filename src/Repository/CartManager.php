@@ -4,45 +4,56 @@ declare(strict_types = 1);
 
 namespace Raketa\BackendTestTask\Repository;
 
-use Exception;
 use Psr\Log\LoggerInterface;
 use Raketa\BackendTestTask\Domain\Cart;
 use Raketa\BackendTestTask\Domain\CartItem;
 use Raketa\BackendTestTask\Domain\Customer;
-use Raketa\BackendTestTask\Infrastructure\ConnectorFacadeInterface;
+use Raketa\BackendTestTask\Domain\Service\ProductService;
+use Raketa\BackendTestTask\Infrastructure\ConnectorException;
+use Raketa\BackendTestTask\Infrastructure\RedisInterface;
 use Raketa\BackendTestTask\Repository\Entity\Product;
 use Ramsey\Uuid\Uuid;
+use Throwable;
 
 readonly class CartManager
 {
     public function __construct(
-        private LoggerInterface          $logger,
-        private ConnectorFacadeInterface $connector,
-        private ProductRepository        $productRepository,
+        private LoggerInterface   $logger,
+        private RedisInterface    $connector,
+        private ProductService    $productService,
     )
     {
 
     }
 
-    public function saveCart(string $sessionId, Cart $cart): void
+    /**
+     * @param string $sessionId
+     * @param Cart $cart
+     * @throws ConnectorException
+     */
+    public function save(string $sessionId, Cart $cart): void
     {
-        try {
-            $this->connector->set($sessionId, $cart);
-        } catch (Exception $e) {
-            $this->logger->error('Error');
-        }
+        $this->connector->setCart($sessionId, $cart);
     }
 
-    public function addToCart(Product $product, int $quantity, string $sessionId): array
+    /**
+     * @param Product $product
+     * @param int $quantity
+     * @param string $sessionId
+     * @return array{0: Cart, 1: array<string, Product>}
+     * @throws ConnectorException
+     */
+    public function addProduct(Product $product, int $quantity, string $sessionId): array
     {
-        list($cart, $products) = $this->getCartData($sessionId);
+        /** @var Cart $cart */
+        list($cart, $products) = $this->get($sessionId);
         $cart->addItem(new CartItem(
             Uuid::uuid4()->toString(),
-            $product->getUuid(),
-            $product->getPrice(),
+            $product->uuid,
+            $product->price,
             $quantity,
         ));
-        $this->saveCart($sessionId, $cart);
+        $this->save($sessionId, $cart);
 
         return compact('cart', 'products');
     }
@@ -51,17 +62,17 @@ readonly class CartManager
      * Get Cart model and Products array from carts items field.
      *
      * @param string $sessionId
-     * @return array
-     * @throws \Doctrine\DBAL\Exception
+     * @return array{0: Cart, 1: array<string, Product>}
      */
-    public function getCartData(string $sessionId): array
+    public function get(string $sessionId): array
     {
         try {
-            $cart = $this->connector->get($sessionId);
-            $products = $this->productRepository->getByUuids($cart->getItemsProductUuids());
+            $cart = $this->connector->getCart($sessionId);
+
+            $products = $this->productService->getProductsByUuids($cart->getItemsProductUuids());
             return compact('cart', 'products');
-        } catch (Exception $e) {
-            $this->logger->error('Error');
+        } catch (Throwable $e) {
+            $this->logger->error($e);
         }
 
         return [

@@ -23,40 +23,42 @@ readonly class CartView
     public function toArray(Cart $cart, array $products): array
     {
         $data = [
-            'uuid' => $cart->getUuid(),
+            'uuid' => $cart->uuid,
             'customer' => [
-                'id' => $cart->getCustomer()->getId(),
+                'id' => $cart->customer->id,
                 'name' => implode(' ', [
-                    $cart->getCustomer()->getLastName(),
-                    $cart->getCustomer()->getFirstName(),
-                    $cart->getCustomer()->getMiddleName(),
+                    $cart->customer->lastName,
+                    $cart->customer->firstName,
+                    $cart->customer->middleName,
                 ]),
-                'email' => $cart->getCustomer()->getEmail(),
+                'email' => $cart->customer->email,
             ],
-            'payment_method' => $cart->getPaymentMethod(),
+            'payment_method' => $cart->paymentMethod,
         ];
 
         $total = 0;
         $data['items'] = [];
         foreach ($cart->getItems() as $item) {
-            $total += $item->getPrice() * $item->getQuantity();
-            $product = $products[$item->getProductUuid()] ?? null;
+            $total += $item->price * $item->quantity;
+
+            /** @var Product|null $product */
+            $product = $products[$item->productUuid] ?? null;
 
             if (null === $product) {
-                throw new Exception("Product with uuid {$item->getProductUuid()} not found");
+                throw new Exception("Product with uuid {$item->productUuid} not found");
             }
 
             $data['items'][] = [
-                'uuid' => $item->getUuid(),
-                'price' => $item->getPrice(),
+                'uuid' => $item->uuid,
+                'price' => $item->price,
                 'total' => $total,
-                'quantity' => $item->getQuantity(),
+                'quantity' => $item->quantity,
                 'product' => [
-                    'id' => $product->getId(),
-                    'uuid' => $product->getUuid(),
-                    'name' => $product->getName(),
-                    'thumbnail' => $product->getThumbnail(),
-                    'price' => $product->getPrice(),
+                    'id' => $product->id,
+                    'uuid' => $product->uuid,
+                    'name' => $product->name,
+                    'thumbnail' => $product->thumbnail,
+                    'price' => $product->price,
                 ],
             ];
         }

@@ -6,79 +6,45 @@ namespace Raketa\BackendTestTask\Controller;
 
 use Psr\Http\Message\RequestInterface;
 use Psr\Http\Message\ResponseInterface;
+use Psr\Log\LoggerInterface;
 use Raketa\BackendTestTask\Repository\CartManager;
-use Raketa\BackendTestTask\Repository\ProductRepository;
+use Raketa\BackendTestTask\Domain\Service\ProductService;
 use Raketa\BackendTestTask\View\CartView;
 use Throwable;
 
-readonly class AddToCartController
+readonly class AddToCartController extends AbstractController
 {
     public function __construct(
-        private ProductRepository $productRepository,
-        private CartView $cartView,
-        private CartManager $cartManager,
-    ) {
+        private ProductService    $productService,
+        private CartView          $cartView,
+        private CartManager       $cartManager,
+        private LoggerInterface   $logger,
+    )
+    {
     }
 
     public function patch(RequestInterface $request): ResponseInterface
     {
-        $response = new JsonResponse();
-        $response->withHeader('Content-Type', 'application/json; charset=utf-8');
-
         $rawRequest = json_decode($request->getBody()->getContents(), true);
         if (null === $rawRequest) {
-            $response->getBody()->write(
-                json_encode(
-                    ['message' => 'Cart not found'],
-                    JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES
-                )
-            );
-
-            return $response
-                ->withStatus(400);
+            $this->logger->critical('Request body is not valid. Request: ' . $request->getBody()->getContents());
+            return $this->errorResponse('Request body is not valid');
         }
 
         try {
-            $product = $this->productRepository->getByUuid($rawRequest['productUuid']);
-        } catch (Throwable $e) {
-            $response->getBody()->write(
-                json_encode(
-                    ['message' => "Error while search product with uuid `{$rawRequest['productUuid']}`: " . $e->getMessage()],
-                    JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES
-                )
-            );
+            $product = $this->productService->getProductByUuid($rawRequest['productUuid']);
+            if (null === $product) {
+                return $this->validationErrorResponse('Product not found');
+            }
 
-            return $response
-                ->withStatus(404);
-        }
+            list($cart, $products) = $this->cartManager->addProduct($product, $rawRequest['quantity'], $this->getSessionId());
 
-        list($cart, $products) = $this->cartManager->addToCart($product, $rawRequest['quantity'], session_id());
-
-        try {
             $result = $this->cartView->toArray($cart, $products);
 
-            $response->getBody()->write(
-                json_encode(
-                    [
-                        'status' => 'success',
-                        'cart' => $result
-                    ],
-                    JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES
-                )
-            );
-
-            return $response
-                ->withStatus(200);
+            return $this->successResponse(['cart' => $result]);
         } catch (Throwable $e) {
-            $response->getBody()->write(
-                json_encode(
-                    ['message' => 'Server error while adding product to your cart: ' . $e->getMessage()],
-                    JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES
-                )
-            );
-
-            return $response
-                ->withStatus(500);
+            $this->logger->critical($e);
+            return $this->serverErrorResponse('Server error while preparing cart. Please try again later.');
         }
     }
 }

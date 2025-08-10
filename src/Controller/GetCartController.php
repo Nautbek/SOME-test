@@ -1,48 +1,40 @@
 <?php
 
-declare(strict_types = 1);
+declare(strict_types=1);
 
 namespace Raketa\BackendTestTask\Controller;
 
 use Psr\Http\Message\RequestInterface;
 use Psr\Http\Message\ResponseInterface;
+use Psr\Log\LoggerInterface;
 use Raketa\BackendTestTask\Repository\CartManager;
 use Raketa\BackendTestTask\View\CartView;
+use Throwable;
 
-readonly class GetCartController
+readonly class GetCartController extends AbstractController
 {
     public function __construct(
-        private CartView    $cartView,
-        private CartManager $cartManager,
-    ) {
+        private CartView        $cartView,
+        private CartManager     $cartManager,
+        private LoggerInterface $logger,
+    )
+    {
     }
 
     public function get(RequestInterface $request): ResponseInterface
     {
-        $response = new JsonResponse();
-        $response->withHeader('Content-Type', 'application/json; charset=utf-8');
-        list($cart, $products) = $this->cartManager->getCartData(session_id());
+        try {
+            //TODO скорее всего для очень большой корзины нужна пагинация.
+            list($cart, $products) = $this->cartManager->get($this->getSessionId());
 
-        if (! $cart) {
-            $response->getBody()->write(
-                json_encode(
-                    ['message' => 'Cart not found'],
-                    JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES
-                )
-            );
+            if (!$cart) {
+                return $this->notFoundResponse('Cart not found');
+            }
 
-            return $response
-                ->withStatus(404);
+            return $this->jsonResponse($this->cartView->toArray($cart, $products));
+        } catch (Throwable $e) {
+            $this->logger->critical($e);
+            return $this->serverErrorResponse('Server error while getting cart data.');
         }
-
-        $response->getBody()->write(
-            json_encode(
-                $this->cartView->toArray($cart, $products),
-                JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES
-            )
-        );
-
-        return $response
-            ->withStatus(200);
     }
 }

@@ -1,6 +1,6 @@
 <?php
 
-declare(strict_types = 1);
+declare(strict_types=1);
 
 namespace Raketa\BackendTestTask\Infrastructure;
 
@@ -8,29 +8,23 @@ use Raketa\BackendTestTask\Domain\Cart;
 use Redis;
 use RedisException;
 
-/**
- * Считаем, что фасад резолвится синглтоном силами фреймворка, поэтому не производим проверку, что соединение уже установлено.
- */
-class ConnectorFacade implements ConnectorFacadeInterface
+class RedisConnector
 {
-    public Connector $connector;
-    private Redis $redis;
+    private const CART_TTL = 86400; // 24 * 60 * 60
 
     public function __construct(
         private readonly string  $host,
         private readonly int     $port = 6379,
         private readonly ?string $password = null,
         private readonly ?int    $dbIndex = null,
+        private readonly Redis   $redis,
     )
     {
-        $this->redis = new Redis();
-        $this->connect();
-        $this->connector = new Connector($this->redis);
     }
 
     /**
      * Устанавливает соединение с Redis
-     * 
+     *
      * @throws RedisException
      */
     private function connect(): void
@@ -44,18 +38,11 @@ class ConnectorFacade implements ConnectorFacadeInterface
         }
 
         if (!empty($this->dbIndex) && !$this->redis->select($this->dbIndex)) {
-            throw new RedisException("Failed to select Redis database index {$this->dbIndex}");
+            throw new RedisException("Failed to select Redis database index $this->dbIndex");
         }
 
         if (true !== $this->redis->ping()) {
             throw new RedisException('Redis connection failed');
-        }
-    }
-
-    public function close(): void
-    {
-        if ($this->redis->isConnected() && !$this->redis->close()) {
-            error_log('Failed to close Redis connection.');
         }
     }
 
@@ -66,26 +53,46 @@ class ConnectorFacade implements ConnectorFacadeInterface
         }
     }
 
-    public function get(string $key)
+    /**
+     * @throws ConnectorException
+     */
+    public function get(string $key): mixed
     {
-        $this->ensureConnection();
-        return $this->connector->get($key);
+        try {
+            return unserialize($this->redis->get($key));
+        } catch (RedisException $e) {
+            throw new ConnectorException('Connector error', $e->getCode(), $e);
+        }
     }
 
-    public function set(string $key, Cart $value): void
+    /**
+     * @throws ConnectorException
+     */
+    public function setCart(string $key, Cart $value): void
     {
-        $this->ensureConnection();
-        $this->connector->set($key, $value);
+        try {
+            if (!$this->redis->setex($key, self::CART_TTL, serialize($value))) {
+                throw new ConnectorException('Connection error', 0, null);
+            }
+        } catch (RedisException $e) {
+            throw new ConnectorException('Connector error', $e->getCode(), $e);
+        }
     }
 
-    public function has($key): bool
+    public function has(string $key): bool
     {
-        $this->ensureConnection();
-        return $this->connector->has($key);
+        return (bool)$this->redis->exists($key);
     }
 
     public function __destruct()
     {
         $this->close();
+    }
+
+    public function close(): void
+    {
+        if ($this->redis->isConnected() && !$this->redis->close()) {
+            error_log('Failed to close Redis connection.');
+        }
     }
 }

@@ -1,27 +1,28 @@
 <?php
 
-declare(strict_types = 1);
+declare(strict_types=1);
 
 namespace Raketa\BackendTestTask\Controller;
 
 use Psr\Http\Message\RequestInterface;
 use Psr\Http\Message\ResponseInterface;
-use Raketa\BackendTestTask\Repository\ProductRepository;
+use Psr\Log\LoggerInterface;
+use Raketa\BackendTestTask\Domain\Service\ProductService;
 use Raketa\BackendTestTask\View\ProductsView;
+use Throwable;
 
-readonly class GetProductsController
+readonly class GetProductsController extends AbstractController
 {
     public function __construct(
-        private ProductsView $productsVew,
-        private ProductRepository $productRepository,
-    ) {
+        private ProductsView      $productsView,
+        private ProductService    $productService,
+        private LoggerInterface   $logger,
+    )
+    {
     }
 
     public function get(RequestInterface $request): ResponseInterface
     {
-        $response = new JsonResponse();
-        $response->withHeader('Content-Type', 'application/json; charset=utf-8');
-
         $rawRequest = json_decode($request->getBody()->getContents(), true);
 
         $page = $rawRequest['page'] ?? 1;
@@ -30,27 +31,20 @@ readonly class GetProductsController
         //TODO внутри пагинации принято отображать эти значения + отображать total.
 
         if ($page < 1 || $perPage < 1 || $perPage > 100) {
-            $response->getBody()->write(
-                json_encode(
-                    [
-                        'message' => 'Pagination error. Page must be greater than 0. PerPage must be between 1 and 100'
-                    ],
-                    JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES
-                )
+            return $this->validationErrorResponse(
+                'Pagination error. Page must be greater than 0. PerPage must be between 1 and 100'
             );
-            return $response->withStatus(400);
         }
 
-        $products = $this->productRepository->getByCategory($rawRequest['category'], $page, $perPage);
+        try {
+            $products = $this->productService->getProductsByCategory($rawRequest['category'], $page, $perPage);
 
-        $response->getBody()->write(
-            json_encode(
-                $this->productsVew->toArray($products),
-                JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES
-            )
-        );
+            $result = $this->productsView->toArray($products);
 
-        return $response
-            ->withStatus(200);
+            return $this->jsonResponse($result);
+        } catch (Throwable $e) {
+            $this->logger->critical($e);
+            return $this->serverErrorResponse('Server error. Please try again later.');
+        }
     }
 }
