@@ -20,10 +20,26 @@ readonly class GetProductsController
     public function get(RequestInterface $request): ResponseInterface
     {
         $response = new JsonResponse();
+        $response->withHeader('Content-Type', 'application/json; charset=utf-8');
 
         $rawRequest = json_decode($request->getBody()->getContents(), true);
 
-        $products = $this->productRepository->getByCategory($rawRequest['category']);
+        $page = $rawRequest['page'] ?? 1;
+        $perPage = $rawRequest['perPage'] ?? 0;
+
+        if ($page < 1 || $perPage < 1 || $perPage > 100) {
+            $response->getBody()->write(
+                json_encode(
+                    [
+                        'message' => 'Pagination error. Page must be greater than 0. PerPage must be between 1 and 100'
+                    ],
+                    JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES
+                )
+            );
+            return $response->withStatus(400);
+        }
+
+        $products = $this->productRepository->getByCategory($rawRequest['category'], $page, $perPage);
 
         $response->getBody()->write(
             json_encode(
@@ -33,7 +49,6 @@ readonly class GetProductsController
         );
 
         return $response
-            ->withHeader('Content-Type', 'application/json; charset=utf-8')
             ->withStatus(200);
     }
 }

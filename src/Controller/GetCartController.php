@@ -21,7 +21,7 @@ readonly class GetCartController
     {
         $response = new JsonResponse();
         $response->withHeader('Content-Type', 'application/json; charset=utf-8');
-        $cart = $this->cartManager->getCart();
+        $cart = $this->cartManager->getCart(session_id());
 
         if (! $cart) {
             $response->getBody()->write(

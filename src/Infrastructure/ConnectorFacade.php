@@ -9,40 +9,37 @@ use RedisException;
 
 class ConnectorFacade
 {
-    public string $host;
-    public int $port = 6379;
-    public ?string $password = null;
-    public ?int $dbindex = null;
-
     public Connector $connector;
 
-    public function __construct($host, $port, $password, $dbindex)
+    public function __construct(
+        public string $host,
+        public int $port = 6379,
+        public ?string $password = null,
+        public ?int $dbIndex = null,
+    )
     {
-        $this->host = $host;
-        $this->port = $port;
-        $this->password = $password;
-        $this->dbindex = $dbindex;
     }
 
     protected function build(): void
     {
         $redis = new Redis();
 
-        try {
-            $isConnected = $redis->isConnected();
-            if (! $isConnected && $redis->ping('Pong')) {
-                $isConnected = $redis->connect(
-                    $this->host,
-                    $this->port,
-                );
-            }
-        } catch (RedisException) {
+        if (!$redis->isConnected() && !$redis->connect($this->host, $this->port)) {
+            throw new RedisException('Could not connect to redis server');
         }
 
-        if ($isConnected) {
-            $redis->auth($this->password);
-            $redis->select($this->dbindex);
-            $this->connector = new Connector($redis);
+        if (!empty($this->password) && !$redis->auth($this->password)) {
+            throw new RedisException('Redis authentication failed');
         }
+
+        if (!empty($this->dbIndex) && !$redis->select($this->dbIndex)) {
+            throw new RedisException("Failed to select Redis database index {$this->dbIndex}");
+        }
+
+        if (true !== $redis->ping()) {
+            throw new RedisException('Redis connection failed');
+        }
+
+        $this->connector = new Connector($redis);
     }
 }

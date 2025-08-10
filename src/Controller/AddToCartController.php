@@ -41,14 +41,7 @@ readonly class AddToCartController
 
         $product = $this->productRepository->getByUuid($rawRequest['productUuid']);
 
-        $cart = $this->cartManager->getCart();
-        $cart->addItem(new CartItem(
-            Uuid::uuid4()->toString(),
-            $product->getUuid(),
-            $product->getPrice(),
-            $rawRequest['quantity'],
-        ));
-        $this->cartManager->saveCart($cart);
+        $cart = $this->cartManager->addToCart($product, $rawRequest['quantity'], session_id());
 
         $response->getBody()->write(
             json_encode(

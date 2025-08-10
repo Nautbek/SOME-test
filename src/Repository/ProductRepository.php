@@ -5,6 +5,7 @@ declare(strict_types = 1);
 namespace Raketa\BackendTestTask\Repository;
 
 use Doctrine\DBAL\Connection;
+use Exception;
 use Raketa\BackendTestTask\Repository\Entity\Product;
 
 class ProductRepository
@@ -18,8 +19,9 @@ class ProductRepository
 
     public function getByUuid(string $uuid): Product
     {
-        $row = $this->connection->fetchOne(
-            "SELECT * FROM products WHERE uuid = " . $uuid,
+        $row = $this->connection->fetchAssociative(
+            'SELECT * FROM products WHERE uuid = :uuid',
+            ['uuid' => $uuid],
         );
 
         if (empty($row)) {
@@ -29,13 +31,21 @@ class ProductRepository
         return $this->make($row);
     }
 
-    public function getByCategory(string $category): array
+    public function getByCategory(string $category, int $page, int $perPage): array
     {
+        $products = $this->connection->fetchAllAssociative(
+            'SELECT id FROM products WHERE is_active = 1 AND category = :category 
+                LIMIT :limit OFFSET :offset',
+            [
+                'category' => $category,
+                'limit' => $perPage,
+                'offset' => ($page - 1) * $perPage,
+            ],
+        );
+
         return array_map(
-            static fn (array $row): Product => $this->make($row),
-            $this->connection->fetchAllAssociative(
-                "SELECT id FROM products WHERE is_active = 1 AND category = " . $category,
-            )
+            fn (array $row): Product => $this->make($row),
+            $products,
         );
     }
 
