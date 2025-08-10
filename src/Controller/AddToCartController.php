@@ -52,19 +52,33 @@ readonly class AddToCartController
                 ->withStatus(404);
         }
 
-        $cart = $this->cartManager->addToCart($product, $rawRequest['quantity'], session_id());
+        list($cart, $products) = $this->cartManager->addToCart($product, $rawRequest['quantity'], session_id());
 
-        $response->getBody()->write(
-            json_encode(
-                [
-                    'status' => 'success',
-                    'cart' => $this->cartView->toArray($cart)
-                ],
-                JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES
-            )
-        );
+        try {
+            $result = $this->cartView->toArray($cart, $products);
 
-        return $response
-            ->withStatus(200);
+            $response->getBody()->write(
+                json_encode(
+                    [
+                        'status' => 'success',
+                        'cart' => $result
+                    ],
+                    JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES
+                )
+            );
+
+            return $response
+                ->withStatus(200);
+        } catch (Throwable $e) {
+            $response->getBody()->write(
+                json_encode(
+                    ['message' => 'Server error while adding product to your cart: ' . $e->getMessage()],
+                    JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES
+                )
+            );
+
+            return $response
+                ->withStatus(500);
+        }
     }
 }

@@ -20,7 +20,7 @@ class ProductRepository
     /**
      * @param string $uuid
      * @return Product
-     * @throws \Doctrine\DBAL\Exception
+     * @throws Exception|\Doctrine\DBAL\Exception
      */
     public function getByUuid(string $uuid): Product
     {
@@ -34,6 +34,31 @@ class ProductRepository
         }
 
         return $this->make($row);
+    }
+
+    /**
+     * @param array $uuids
+     * @return array<string, Product>
+     * @throws Exception|\Doctrine\DBAL\Exception
+     */
+    public function getByUuids(array $uuids): array
+    {
+        if (empty($uuids)) {
+            return [];
+        }
+
+        $placeholders = str_repeat('?,', count($uuids) - 1) . '?';
+        $sql = "SELECT * FROM products WHERE uuid IN ($placeholders)";
+        
+        $rows = $this->connection->fetchAllAssociative($sql, $uuids);
+
+        $result = [];
+        foreach ($rows as $row) {
+            $product = $this->make($row);
+            $result[$product->getUuid()] = $product;
+        }
+
+        return $result;
     }
 
     public function getByCategory(string $category, int $page, int $perPage): array

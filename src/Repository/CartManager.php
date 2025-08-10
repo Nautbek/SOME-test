@@ -18,12 +18,13 @@ readonly class CartManager
     public function __construct(
         private LoggerInterface          $logger,
         private ConnectorFacadeInterface $connector,
+        private ProductRepository        $productRepository,
     )
     {
 
     }
 
-    public function saveCart(string $sessionId, Cart $cart)
+    public function saveCart(string $sessionId, Cart $cart): void
     {
         try {
             $this->connector->set($sessionId, $cart);
@@ -32,9 +33,9 @@ readonly class CartManager
         }
     }
 
-    public function addToCart(Product $product, int $quantity, string $sessionId): Cart
+    public function addToCart(Product $product, int $quantity, string $sessionId): array
     {
-        $cart = $this->getCart($sessionId);
+        list($cart, $products) = $this->getCartData($sessionId);
         $cart->addItem(new CartItem(
             Uuid::uuid4()->toString(),
             $product->getUuid(),
@@ -43,22 +44,35 @@ readonly class CartManager
         ));
         $this->saveCart($sessionId, $cart);
 
-        return $cart;
+        return compact('cart', 'products');
     }
 
-    public function getCart(string $sessionId): ?Cart
+    /**
+     * Get Cart model and Products array from carts items field.
+     *
+     * @param string $sessionId
+     * @return array
+     * @throws \Doctrine\DBAL\Exception
+     */
+    public function getCartData(string $sessionId): array
     {
         try {
-            return $this->connector->get($sessionId);
+            $cart = $this->connector->get($sessionId);
+            $products = $this->productRepository->getByUuids($cart->getItemsProductUuids());
+            return compact('cart', 'products');
         } catch (Exception $e) {
             $this->logger->error('Error');
         }
 
-        return new Cart(
-            $sessionId,
-            new Customer(0, '', '', '', ''),
-            '',
+        return [
+            new Cart(
+                $sessionId,
+                //TODO Нужно собрать требования и реализовать согласно бизнес-логике
+                new Customer(0, '', '', '', ''),
+                '',
+                [],
+            ),
             [],
-        );
+        ];
     }
 }

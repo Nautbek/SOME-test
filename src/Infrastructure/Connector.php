@@ -10,6 +10,7 @@ use RedisException;
 
 class Connector
 {
+    const CART_TTL = 86400; //24 * 60 * 60
     private Redis $redis;
 
     public function __construct(Redis $redis)
@@ -32,10 +33,10 @@ class Connector
     /**
      * @throws ConnectorException
      */
-    public function set(string $key, Cart $value)
+    public function set(string $key, Cart $value): void
     {
         try {
-            $this->redis->setex($key, 24 * 60 * 60, serialize($value));
+            $this->redis->setex($key, self::CART_TTL, serialize($value));
         } catch (RedisException $e) {
             throw new ConnectorException('Connector error', $e->getCode(), $e);
         }

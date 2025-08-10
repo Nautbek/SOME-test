@@ -4,17 +4,23 @@ declare(strict_types = 1);
 
 namespace Raketa\BackendTestTask\View;
 
+use Exception;
 use Raketa\BackendTestTask\Domain\Cart;
-use Raketa\BackendTestTask\Repository\ProductRepository;
+use Raketa\BackendTestTask\Repository\Entity\Product;
 
 readonly class CartView
 {
     public function __construct(
-        private ProductRepository $productRepository
     ) {
     }
 
-    public function toArray(Cart $cart): array
+    /**
+     * @param Cart $cart
+     * @param array<string, Product> $products Products from $cart->items
+     * @return array
+     * @throws Exception
+     */
+    public function toArray(Cart $cart, array $products): array
     {
         $data = [
             'uuid' => $cart->getUuid(),
@@ -34,7 +40,11 @@ readonly class CartView
         $data['items'] = [];
         foreach ($cart->getItems() as $item) {
             $total += $item->getPrice() * $item->getQuantity();
-            $product = $this->productRepository->getByUuid($item->getProductUuid());
+            $product = $products[$item->getProductUuid()] ?? null;
+
+            if (null === $product) {
+                throw new Exception("Product with uuid {$item->getProductUuid()} not found");
+            }
 
             $data['items'][] = [
                 'uuid' => $item->getUuid(),

@@ -27,6 +27,8 @@ readonly class GetProductsController
         $page = $rawRequest['page'] ?? 1;
         $perPage = $rawRequest['perPage'] ?? 0;
 
+        //TODO внутри пагинации принято отображать эти значения + отображать total.
+
         if ($page < 1 || $perPage < 1 || $perPage > 100) {
             $response->getBody()->write(
                 json_encode(

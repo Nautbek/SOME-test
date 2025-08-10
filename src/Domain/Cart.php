@@ -6,6 +6,12 @@ namespace Raketa\BackendTestTask\Domain;
 
 final class Cart
 {
+    /**
+     * @param string $uuid
+     * @param Customer $customer
+     * @param string $paymentMethod
+     * @param CartItem[] $items
+     */
     public function __construct(
         readonly private string $uuid,
         readonly private Customer $customer,
@@ -37,5 +43,14 @@ final class Cart
     public function addItem(CartItem $item): void
     {
         $this->items[] = $item;
+    }
+
+    public function getItemsProductUuids(): array
+    {
+        $productIds = [];
+        foreach ($this->items as $item) {
+            $productIds[] = $item->getProductUuid();
+        }
+        return $productIds;
     }
 }

@@ -21,7 +21,7 @@ readonly class GetCartController
     {
         $response = new JsonResponse();
         $response->withHeader('Content-Type', 'application/json; charset=utf-8');
-        $cart = $this->cartManager->getCart(session_id());
+        list($cart, $products) = $this->cartManager->getCartData(session_id());
 
         if (! $cart) {
             $response->getBody()->write(
@@ -37,7 +37,7 @@ readonly class GetCartController
 
         $response->getBody()->write(
             json_encode(
-                $this->cartView->toArray($cart),
+                $this->cartView->toArray($cart, $products),
                 JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES
             )
         );
